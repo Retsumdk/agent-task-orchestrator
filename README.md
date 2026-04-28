@@ -1,6 +1,11 @@
 # agent-task-orchestrator
 
-Multi-agent workflow orchestration engine with dependency graphs, parallel execution, and failure recovery.
+[![Build](https://github.com/Retsumdk/agent-task-orchestrator/workflows/CI/badge.svg)](https://github.com/Retsumdk/agent-task-orchestrator/actions)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+> Multi-agent workflow orchestration engine with dependency graphs, parallel execution, and failure recovery.
 
 ## Features
 
@@ -34,12 +39,12 @@ import {
 
 const orchestrator = new TaskOrchestrator(10, 2, 20);
 
-const fetchData = createTaskHandler(async (inputs: Record<string, unknown>) => {
+const fetchData = createTaskHandler(async (inputs: Record) => {
   const data = await fetchFromAPI(inputs.source as string);
   return { data };
 });
 
-const processData = createTaskHandler(async (inputs: Record<string, unknown>, ctx: TaskContext) => {
+const processData = createTaskHandler(async (inputs: Record, ctx: TaskContext) => {
   const sourceData = ctx.dependencies.get('fetch')?.output?.data;
   return { processed: transform(sourceData) };
 });
@@ -77,7 +82,6 @@ const workflow = createWorkflowFromTasks('my-workflow', 'My Workflow', tasks, {
 
 orchestrator.createWorkflow(workflow);
 const result = await orchestrator.executeWorkflow('my-workflow');
-
 console.log(`Workflow ${result.status}: ${result.completedTasks.length} completed, ${result.failedTasks.length} failed`);
 ```
 
@@ -85,22 +89,22 @@ console.log(`Workflow ${result.status}: ${result.completedTasks.length} complete
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                     TaskOrchestrator                            │
+│                      TaskOrchestrator                           │
 ├─────────────────────────────────────────────────────────────────┤
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────┐  │
-│  │   TaskScheduler │  │   TaskQueue   │  │     WorkerPool       │  │
-│  │  (Dependency    │  │ (Priority     │  │  (Dynamic Worker    │  │
-│  │   Graph)        │  │  Queue)        │  │   Management)        │  │
-│  └──────────────┘  └──────────────┘  └──────────────────────┘  │
-│         │                  │                     │               │
-│         └──────────────────┼─────────────────────┘               │
-│                            │                                    │
-│  ┌─────────────────────────┴────────────────────────────────┐  │
-│  │                    WorkflowState                           │  │
-│  │  - tasks: Map<TaskId, TaskStatus>                         │  │
-│  │  - results: Map<TaskId, TaskResult>                      │  │
-│  │  - completedTasks / failedTasks / runningTasks            │  │
-│  └──────────────────────────────────────────────────────────┘  │
+│  ┌──────────────┐    ┌──────────────┐    ┌──────────────────┐  │
+│  │TaskScheduler │    │  TaskQueue   │    │    WorkerPool    │  │
+│  │ (Dependency  │    │  (Priority   │    │   (Dynamic Worker│  │
+│  │    Graph)    │    │    Queue)    │    │   Management)    │  │
+│  └──────────────┘    └──────────────┘    └──────────────────┘  │
+│        │                  │                      │             │
+│        └──────────────────┼──────────────────────┘             │
+│                           │                                    │
+│  ┌────────────────────────────────────────────────────────┐   │
+│  │                    WorkflowState                       │   │
+│  │  - tasks: Map<TaskId, TaskStatus>                       │   │
+│  │  - results: Map<TaskId, TaskResult>                     │   │
+│  │  - completedTasks / failedTasks / runningTasks          │   │
+│  └────────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -140,14 +144,14 @@ Main orchestration engine providing:
 
 ```typescript
 interface TaskDefinition<T = unknown> {
-  id: string;                    // Unique task identifier
-  name: string;                  // Human-readable name
-  priority: TaskPriority;        // 'critical' | 'high' | 'normal' | 'low' | 'background'
-  handler: TaskHandler<T>;       // Async function to execute
+  id: string;                      // Unique task identifier
+  name: string;                    // Human-readable name
+  priority: TaskPriority;          // 'critical' | 'high' | 'normal' | 'low' | 'background'
+  handler: TaskHandler<T>;         // Async function to execute
   dependencies?: TaskDependency[]; // Task dependencies
-  maxRetries: number;            // Max retry attempts
-  timeout: number;               // Task timeout in ms
-  retryDelay: number;            // Initial retry delay in ms
+  maxRetries: number;              // Max retry attempts
+  timeout: number;                // Task timeout in ms
+  retryDelay: number;             // Initial retry delay in ms
   retryBackoff: 'linear' | 'exponential' | 'fixed';
   metadata?: Record<string, unknown>; // Custom metadata
 }
@@ -158,7 +162,7 @@ interface TaskDefinition<T = unknown> {
 ```typescript
 interface TaskDependency {
   taskId: string;              // ID of the dependent task
-  strategy: 'all' | 'any' | 'none';  // How to handle multiple deps
+  strategy: 'all' | 'any' | 'none'; // How to handle multiple deps
   requiredStatus?: TaskStatus[]; // Required status (default: ['completed'])
 }
 ```
@@ -167,10 +171,10 @@ interface TaskDependency {
 
 ```typescript
 interface WorkflowDefinition {
-  id: string;                    // Unique workflow identifier
-  name: string;                  // Human-readable name
-  tasks: TaskDefinition[];      // Tasks in the workflow
-  maxConcurrency: number;       // Max parallel tasks
+  id: string;              // Unique workflow identifier
+  name: string;            // Human-readable name
+  tasks: TaskDefinition[]; // Tasks in the workflow
+  maxConcurrency: number;   // Max parallel tasks
   failureMode: 'fail-fast' | 'fail-all' | 'continue';
   onComplete?: WorkflowCallback;
   onFailure?: WorkflowCallback;
@@ -182,7 +186,7 @@ interface WorkflowDefinition {
 ```typescript
 interface TaskResult<T = unknown> {
   taskId: string;
-  status: TaskStatus;  // 'pending' | 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'retrying'
+  status: TaskStatus; // 'pending' | 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'retrying'
   output?: T;
   error?: string;
   startedAt?: number;
@@ -197,7 +201,7 @@ interface TaskResult<T = unknown> {
 ```typescript
 interface WorkflowResult {
   workflowId: string;
-  status: WorkflowStatus;  // 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
+  status: WorkflowStatus; // 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
   completedTasks: string[];
   failedTasks: string[];
   cancelledTasks: string[];
@@ -246,9 +250,9 @@ bun run src/index.ts benchmark --tasks 100 --concurrency 20
 
 ```typescript
 const orchestrator = new TaskOrchestrator(
-  maxConcurrency: 10,   // Max tasks to queue
-  minWorkers: 2,         // Min workers in pool
-  maxWorkers: 20         // Max workers in pool
+  maxConcurrency: 10,  // Max tasks to queue
+  minWorkers: 2,      // Min workers in pool
+  maxWorkers: 20      // Max workers in pool
 );
 ```
 
@@ -257,8 +261,8 @@ const orchestrator = new TaskOrchestrator(
 ```typescript
 const worker = new Worker({
   workerId: 'worker-1',
-  timeout: 60000,                    // Task timeout
-  heartbeatInterval: 5000,           // Heartbeat interval
+  timeout: 60000,     // Task timeout
+  heartbeatInterval: 5000,  // Heartbeat interval
   retryPolicy: {
     maxRetries: 3,
     initialDelay: 1000,
@@ -287,7 +291,7 @@ const policy = {
   maxDelay: 30000,
   backoffMultiplier: 2,
   backoffType: 'exponential',
-  jitter: true,  // Adds ±25% randomization
+  jitter: true, // Adds ±25% randomization
 };
 ```
 
@@ -330,10 +334,19 @@ console.log(`
 bun test
 ```
 
+## 🔗 Related Repos
+
+| Project | Description |
+|---------|-------------|
+| [agent-communication-protocol](https://github.com/Retsumdk/agent-communication-protocol) | Inter-agent message passing with delivery guarantees |
+| [agent-memory-store](https://github.com/Retsumdk/agent-memory-store) | Persistent memory storage for AI agents |
+| [agent-a2a-bridge](https://github.com/Retsumdk/agent-a2a-bridge) | Production-ready A2A protocol for multi-agent systems |
+| [cron-scheduler-service](https://github.com/Retsumdk/cron-scheduler-service) | Distributed cron with leader election |
+
 ## License
 
 MIT License
 
 ---
 
-Built by [The BookMaster](https://github.com/Retsumdk)
+Built by [Retsumdk](https://github.com/Retsumdk)
