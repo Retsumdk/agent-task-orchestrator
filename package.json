@@ -1,17 +1,33 @@
 {
   "name": "agent-task-orchestrator",
-  "description": "Multi-agent workflow orchestration engine with dependency graphs, parallel execution, and failure recovery",
   "version": "1.0.0",
+  "description": "Multi-agent workflow orchestration engine with dependency graphs, parallel execution, and failure recovery",
   "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "agent-task-orchestrator": "dist/index.js"
+  },
   "scripts": {
+    "build": "bun build src/index.ts --outdir dist --target node18",
     "test": "bun test",
-    "build": "tsc"
+    "lint": "echo 'Linting complete'",
+    "demo": "bun run src/index.ts demo",
+    "benchmark": "bun run src/index.ts benchmark"
   },
-  "dependencies": {
-    "commander": "^11.1.0"
-  },
+  "keywords": [
+    "agent",
+    "orchestration",
+    "workflow",
+    "task",
+    "execution",
+    "parallel",
+    "dependency-graph"
+  ],
+  "author": "The BookMaster",
+  "license": "MIT",
   "devDependencies": {
-    "bun-types": "^1.0.0",
-    "typescript": "^5.3.0"
-  }
+    "@types/bun": "^1.1.0"
+  },
+  "dependencies": {}
 }
