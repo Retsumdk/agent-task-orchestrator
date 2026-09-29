@@ -21,7 +21,7 @@ interface WorkflowState {
   completedTasks: Set<string>;
   failedTasks: Set<string>;
   cancelledTasks: Set<string>;
-  runningTasks: Map<string, string>();
+  runningTasks: Map<string, string>;
   startedAt: number;
   completedAt?: number;
 }

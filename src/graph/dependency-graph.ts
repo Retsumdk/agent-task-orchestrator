@@ -25,6 +25,7 @@ export class DependencyGraph {
   private nodes: Map<string, DependencyNode> = new Map();
   private adjacencyList: Map<string, Set<string>> = new Map();
   private reverseAdjacencyList: Map<string, Set<string>> = new Map();
+  private pendingDependencies: Map<string, Array<{ fromId: string; dependency: TaskDependency }>> = new Map();
 
   addTask(task: TaskDefinition): void {
     if (this.nodes.has(task.id)) {
@@ -41,6 +42,15 @@ export class DependencyGraph {
         this.addDependency(task.id, dep);
       }
     }
+
+    // Wire any edges that were waiting for this task to exist.
+    const pending = this.pendingDependencies.get(task.id);
+    if (pending) {
+      this.pendingDependencies.delete(task.id);
+      for (const { fromId, dependency } of pending) {
+        this.addDependency(fromId, dependency);
+      }
+    }
   }
 
   addDependency(fromId: string, dependency: TaskDependency): void {
@@ -50,7 +60,12 @@ export class DependencyGraph {
       throw new Error(`Source task ${fromId} not found in graph`);
     }
     if (!this.nodes.has(toId)) {
-      throw new Error(`Dependency task ${toId} not found in graph`);
+      // Forward reference: the dependency task has not been added yet.
+      // Queue the edge and wire it when the target task is registered.
+      const pending = this.pendingDependencies.get(toId) || [];
+      pending.push({ fromId, dependency });
+      this.pendingDependencies.set(toId, pending);
+      return;
     }
 
     this.adjacencyList.get(fromId)!.add(toId);
@@ -147,9 +162,10 @@ export class DependencyGraph {
     const inDegree = new Map<string, number>();
     const queue: string[] = [];
 
-    for (const [nodeId, node] of this.nodes) {
-      inDegree.set(nodeId, node.inDegree);
-      if (node.inDegree === 0) {
+    for (const [nodeId] of this.nodes) {
+      const depCount = this.adjacencyList.get(nodeId)?.size ?? 0;
+      inDegree.set(nodeId, depCount);
+      if (depCount === 0) {
         queue.push(nodeId);
       }
     }
@@ -158,12 +174,12 @@ export class DependencyGraph {
       const nodeId = queue.shift()!;
       result.push(nodeId);
 
-      const neighbors = this.adjacencyList.get(nodeId) || new Set();
-      for (const neighbor of neighbors) {
-        const newDegree = (inDegree.get(neighbor) || 0) - 1;
-        inDegree.set(neighbor, newDegree);
+      const dependents = this.reverseAdjacencyList.get(nodeId) || new Set();
+      for (const dependent of dependents) {
+        const newDegree = (inDegree.get(dependent) || 0) - 1;
+        inDegree.set(dependent, newDegree);
         if (newDegree === 0) {
-          queue.push(neighbor);
+          queue.push(dependent);
         }
       }
     }
@@ -187,7 +203,7 @@ export class DependencyGraph {
         continue;
       }
 
-      const deps = this.reverseAdjacencyList.get(nodeId) || new Set();
+      const deps = this.adjacencyList.get(nodeId) || new Set();
       let canRun = true;
 
       for (const depId of deps) {
@@ -254,7 +270,7 @@ export class DependencyGraph {
 
       visited.add(id);
 
-      const deps = this.reverseAdjacencyList.get(id) || new Set();
+      const deps = this.adjacencyList.get(id) || new Set();
       let maxDepth = 0;
 
       for (const dep of deps) {

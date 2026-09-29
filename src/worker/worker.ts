@@ -121,7 +121,7 @@ export class Worker {
             error: lastError.message,
             startedAt: startTime,
             completedAt: Date.now(),
-            retryCount,
+            retryCount: retryCount - 1,
           };
         }
 
@@ -146,7 +146,7 @@ export class Worker {
       error: lastError?.message || 'Unknown error',
       startedAt: startTime,
       completedAt: Date.now(),
-      retryCount,
+      retryCount: retryCount - 1,
     };
   }
 

@@ -5,9 +5,11 @@ interface QueueItem {
   priority: number;
   addedAt: number;
   depth: number;
+  seq: number;
 }
 
 export class PriorityQueue {
+  private seq = 0;
   private heap: QueueItem[] = [];
   private taskIndex: Map<string, number> = new Map();
   private compareFn: (a: QueueItem, b: QueueItem) => number;
@@ -23,7 +25,7 @@ export class PriorityQueue {
     if (a.depth !== b.depth) {
       return a.depth - b.depth;
     }
-    return a.addedAt - b.addedAt;
+    return a.addedAt - b.addedAt || a.seq - b.seq;
   }
 
   private swap(i: number, j: number): void {
@@ -87,6 +89,7 @@ export class PriorityQueue {
       priority,
       addedAt: Date.now(),
       depth,
+      seq: ++this.seq,
     };
 
     const index = this.heap.length;
