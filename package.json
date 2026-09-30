@@ -24,7 +24,7 @@
     "parallel",
     "dependency-graph"
   ],
-  "author": "The BookMaster",
+  "author": "Retsumdk",
   "license": "MIT",
   "devDependencies": {
     "@types/bun": "^1.1.0"
